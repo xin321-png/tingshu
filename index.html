@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#6a5acd">
+<title>小耳朵听书</title>
+
+<style>
+  :root{
+    --bg:#f6f3ff; --card:#ffffff; --ink:#3a2e5c; --sub:#8a7fa8;
+    --accent:#7c5cff; --accent2:#ff8a5c; --ok:#34c759;
+    --radius:22px; --shadow:0 8px 24px rgba(106,92,205,.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink); min-height:100vh; overflow-x:hidden;}
+  /* 顶部栏 */
+  .topbar{position:sticky; top:0; z-index:20; background:linear-gradient(135deg,#7c5cff,#9d7bff);
+    padding:16px 18px 14px; color:#fff; box-shadow:0 4px 14px rgba(124,92,255,.35);}
+  .topbar h1{margin:0; font-size:20px; font-weight:800; letter-spacing:.5px; display:flex; align-items:center; gap:8px;}
+  .topbar .sub{font-size:12px; opacity:.9; margin-top:4px;}
+  /* 搜索框 */
+  .searchwrap{margin-top:12px; position:relative;}
+  .searchwrap input{width:100%; border:none; border-radius:16px; padding:12px 16px 12px 42px;
+    font-size:15px; background:rgba(255,255,255,.92); color:var(--ink); outline:none;}
+  .searchwrap input::placeholder{color:#b3a9cf;}
+  .searchwrap .ico{position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:16px;}
+  /* 书库网格 */
+  .grid{display:grid; grid-template-columns:repeat(2,1fr); gap:14px; padding:16px;}
+  .card{background:var(--card); border-radius:var(--radius); padding:16px 14px;
+    box-shadow:var(--shadow); cursor:pointer; transition:transform .12s; position:relative; overflow:hidden;}
+  .card:active{transform:scale(.97);}
+  .card .emoji{font-size:34px; margin-bottom:8px;}
+  .card .title{font-size:15px; font-weight:700; line-height:1.3;}
+  .card .author{font-size:11px; color:var(--sub); margin-top:4px;}
+  .card .chap{font-size:11px; color:var(--accent); margin-top:6px; font-weight:600;}
+  .card .badge{position:absolute; top:10px; right:10px; background:var(--accent2); color:#fff;
+    font-size:10px; padding:3px 8px; border-radius:20px; font-weight:700;}
+  .hint{padding:0 18px 24px; font-size:12px; color:var(--sub); text-align:center;}
+  /* 书籍详情 */
+  .detail{display:none; padding:18px;}
+  .detail .back{display:flex; align-items:center; gap:6px; color:var(--accent); font-weight:700;
+    font-size:15px; cursor:pointer; padding:8px 0;}
+  .detail .hero{background:var(--card); border-radius:var(--radius); padding:20px; text-align:center;
+    box-shadow:var(--shadow); margin-top:10px;}
+  .detail .hero .emoji{font-size:52px;}
+  .detail .hero .t{font-size:20px; font-weight:800; margin-top:8px;}
+  .detail .hero .a{font-size:13px; color:var(--sub); margin-top:4px;}
+  .chapters{margin-top:14px; background:var(--card); border-radius:var(--radius);
+    box-shadow:var(--shadow); overflow:hidden;}
+  .chap-item{display:flex; align-items:center; gap:12px; padding:14px 16px; cursor:pointer;
+    border-bottom:1px solid #f0ecfa; transition:background .12s;}
+  .chap-item:last-child{border-bottom:none;}
+  .chap-item:active{background:#f3efff;}
+  .chap-item .num{width:30px; height:30px; border-radius:50%; background:#efe9ff; color:var(--accent);
+    display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; flex-shrink:0;}
+  .chap-item .name{flex:1; font-size:14px;}
+  .chap-item .play{color:var(--accent); font-size:18px;}
+  .chap-item.playing .num{background:var(--accent); color:#fff;}
+  /* 底部播放器 */
+  .player{position:fixed; left:0; right:0; bottom:0; background:var(--card);
+    box-shadow:0 -6px 20px rgba(0,0,0,.12); padding:12px 16px 20px; z-index:30;
+    transform:translateY(120%); transition:transform .25s;}
+  .player.show{transform:translateY(0);}
+  .player .ptop{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+  .player .pemoji{font-size:28px;}
+  .player .pinfo{flex:1; min-width:0;}
+  .player .pname{font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .player .pchap{font-size:11px; color:var(--sub);}
+  .player .ctrl{display:flex; align-items:center; justify-content:center; gap:26px;}
+  .player .ctrl button{border:none; background:none; font-size:26px; color:var(--ink); cursor:pointer; padding:6px;}
+  .player .playbtn{width:62px; height:62px; border-radius:50%; background:var(--accent); color:#fff;
+    font-size:26px; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(124,92,255,.4);}
+  .player .progress{height:5px; background:#eee6ff; border-radius:5px; margin:12px 0 4px; position:relative; overflow:hidden;}
+  .player .progress .bar{height:100%; width:0%; background:var(--accent); border-radius:5px; transition:width .3s;}
+  .player .times{display:flex; justify-content:space-between; font-size:11px; color:var(--sub);}
+  /* 息屏锁提示 */
+  .darkmode{background:#000 !important;}
+  .darkmode .topbar{background:#111 !important;}
+  .lockbtn{position:fixed; top:14px; right:14px; z-index:40; background:rgba(255,255,255,.9);
+    border:none; border-radius:20px; padding:8px 12px; font-size:12px; font-weight:700; color:var(--ink);
+    box-shadow:0 4px 12px rgba(0,0,0,.15); cursor:pointer;}
+  .lockbtn.on{background:var(--ok); color:#fff;}
+  /* 空状态 */
+  .empty{text-align:center; padding:60px 20px; color:var(--sub);}
+  .empty .big{font-size:44px;}
+</style>
+</head>
+<body>
+<button class="lockbtn" id="lockBtn">🌙 息屏听</button>
+
+<!-- 书库视图 -->
+<div id="library">
+  <div class="topbar">
+    <h1>🎧 小耳朵听书</h1>
+    <div class="sub">免费经典有声书 · 适合 8-15 岁</div>
+    <div class="searchwrap">
+      <span class="ico">🔍</span>
+      <input id="search" type="search" placeholder="搜索书名或作者…" autocomplete="off">
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="hint">长按书籍卡片可查看详情 · 所有内容均为免费公共版权有声书</div>
+</div>
+
+<!-- 书籍详情视图 -->
+<div class="detail" id="detail">
+  <div class="back" id="backBtn">← 返回书库</div>
+  <div class="hero" id="hero"></div>
+  <div class="chapters" id="chapters"></div>
+</div>
+
+<!-- 底部播放器 -->
+<div class="player" id="player">
+  <div class="ptop">
+    <span class="pemoji" id="pEmoji">📚</span>
+    <div class="pinfo">
+      <div class="pname" id="pName">—</div>
+      <div class="pchap" id="pChap">—</div>
+    </div>
+    <button id="closePlayer" style="border:none;background:none;font-size:20px;color:#bbb;">✕</button>
+  </div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="times"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
+  <div class="ctrl">
+    <button id="prevBtn">⏮</button>
+    <button class="playbtn" id="playBtn">▶</button>
+    <button id="nextBtn">⏭</button>
+  </div>
+</div>
+
+<script>
+window.__BOOKS__ = [
+  {
+    "title": "绿野仙踪",
+    "author": "莱曼·弗兰克·鲍姆",
+    "emoji": "🌈",
+    "slug": "the-wonderful-wizard-of-oz-by-l-frank-baum",
+    "chapters": [
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_00_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_01_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_02_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_03_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_04_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_05_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_06_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_07_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_08_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_09_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_10_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_11_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_12_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_13_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_14_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_15_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_16_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_17_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_18_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_19_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_20_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_21_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_22_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_23_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_24_baum_64kb.mp3",
+      "https://www.archive.org/download/wizardofoz_1001_librivox/wonderfulwizardofoz_25_baum_64kb.mp3"
+    ]
+  },
+  {
+    "title": "秘密花园",
+    "author": "弗朗西丝·霍奇森·伯内特",
+    "emoji": "🌷",
+    "slug": "the-secret-garden-by-frances-hodgson-burnett",
+    "chapters": [
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_01_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_02_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_03_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_04_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_05_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_06_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_07_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_08_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_09_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_10_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_11_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_12_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_13_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_14_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_15_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_16_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_17_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_18_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_19_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_20_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_21_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_22_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_23_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_24_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_25_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_26_burnett_64kb.mp3",
+      "https://www.archive.org/download/secret_garden_librivox/secretgarden_27_burnett_64kb.mp3"
+    ]
+  },
+  {
+    "title": "黑骏马",
+    "author": "安娜·西韦尔",
+    "emoji": "🐴",
+    "slug": "black-beauty-by-anna-sewell",
+    "chapters": [
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_01_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_02_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_03_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_04_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_05_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_06_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_07_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_08_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_09_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_10_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_11_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_12_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_13_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_14_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_15_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_16_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_17_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_18_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_19_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_20_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_21_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_22_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_23_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_24_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_25_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_26_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_27_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_28_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_29_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_30_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_31_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_32_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_33_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_34_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_35_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_36_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_37_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_38_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_39_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_40_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_41_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_42_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_43_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_44_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_45_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_46_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_47_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_48_sewell_64kb.mp3",
+      "https://www.archive.org/download/blackbeauty_librivox/blackbeauty_49_sewell_64kb.mp3"
+    ]
+  },
+  {
+    "title": "小妇人",
+    "author": "路易莎·梅·奥尔科特",
+    "emoji": "🎀",
+    "slug": "little-women-by-louisa-may-alcott",
+    "chapters": [
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_01_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_02_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_03_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_04_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_05_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_06_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_07_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_08_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_09_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_10_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_11_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_12_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_13_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_14_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_15_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_16_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_17_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_18_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_19_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_20_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_21_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_22_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_23_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_24_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_25_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_26_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_27_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_28_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_29_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_30_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_31_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_32_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_33_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_34_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_35_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_36_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_37_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_38_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_39_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_40_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_41_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_42_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_43_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_44_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_45_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_46_alcott_64kb.mp3",
+      "https://www.archive.org/download/little_women_0711_librivox/littlewomen_47_alcott_64kb.mp3"
+    ]
+  },
+  {
+    "title": "丛林之书",
+    "author": "吉卜林",
+    "emoji": "🐯",
+    "slug": "the-jungle-book-by-rudyard-kipling",
+    "chapters": [
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_01_64kb.mp3",
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_02_64kb.mp3",
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_03_64kb.mp3",
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_04_64kb.mp3",
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_05_64kb.mp3",
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_06_64kb.mp3",
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_07_64kb.mp3",
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_08_64kb.mp3",
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_09_64kb.mp3",
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_10_64kb.mp3",
+      "https://www.archive.org/download/jungle_book_mh_0808_librivox/junglebook_kipling_11_64kb.mp3"
+    ]
+  },
+  {
+    "title": "玩具国",
+    "author": "安娜·爱丽丝·查平",
+    "emoji": "🧸",
+    "slug": "babes-in-toyland-by-anna-alice-chapin",
+    "chapters": [
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_01_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_02_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_03_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_04_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_05_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_06_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_07_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_08_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_09_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_10_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_11_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_12_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_13_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_14_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_15_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_16_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_17_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_18_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_19_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_20_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_21_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_22_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_23_chapin_64kb.mp3",
+      "https://www.archive.org/download/babesintoyland_2612_librivox/babesintoyland_24_chapin_64kb.mp3"
+    ]
+  },
+  {
+    "title": "坏男孩的故事",
+    "author": "托马斯·贝利·奥尔德里奇",
+    "emoji": "😎",
+    "slug": "the-story-of-a-bad-boy-by-thomas-bailey-aldrich",
+    "chapters": [
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_01_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_02_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_03_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_04_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_05_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_06_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_07_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_08_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_09_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_10_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_11_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_12_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_13_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_14_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_15_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_16_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_17_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_18_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_19_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_20_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_21_aldrich_64kb.mp3",
+      "https://www.archive.org/download/storybadboy_1109_librivox/storybadboy_22_aldrich_64kb.mp3"
+    ]
+  },
+  {
+    "title": "哈克贝利·费恩历险记",
+    "author": "马克·吐温",
+    "emoji": "🛶",
+    "slug": "the-adventures-of-huckleberry-finn-by-mark-twain",
+    "chapters": [
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_01_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_02_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_03_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_04_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_05_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_06_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_07_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_08_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_09_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_10_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_11_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_12_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_13_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_14_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_15_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_16_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_17_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_18_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_19_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_20_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_21_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_22_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_23_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_24_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_25_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_26_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_27_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_28_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_29_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_30_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_31_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_32_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_33_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_34_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_35_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_36_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_37_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_38_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_39_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_40_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_41_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_42_twain_apc_64kb.mp3",
+      "https://www.archive.org/download/huck_finn_librivox/huckfinn_43_twain_apc_64kb.mp3"
+    ]
+  },
+  {
+    "title": "白鲸",
+    "author": "赫尔曼·梅尔维尔",
+    "emoji": "🐋",
+    "slug": "moby-dick-by-herman-melville",
+    "chapters": [
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_000_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_001_002_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_003_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_004_007_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_008_009_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_010_012_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_013_015_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_016_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_017_021_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_022_025_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_026_027_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_028_031_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_032_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_033_035_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_036_040_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_041_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_042_044_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_045_047_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_048_050_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_051_053_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_054_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_055_058_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_059_063_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_064_067_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_068_071_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_072_073_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_074_077_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_078_080_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_081_082_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_083_086_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_087_088_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_089_091_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_092_096_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_097_100_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_101_104_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_105_108_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_109_113_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_114_118_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_119_123_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_124_127_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_128_132_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_133_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_134_melville_64kb.mp3",
+      "https://www.archive.org/download/moby_dick_librivox/mobydick_135_melville_64kb.mp3"
+    ]
+  },
+  {
+    "title": "爱丽丝梦游仙境",
+    "author": "刘易斯·卡罗尔",
+    "emoji": "🐇",
+    "slug": "alices-adventures-in-wonderland-by-lewis-carroll",
+    "chapters": [
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_02_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_03_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_04_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_05_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_06_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_07_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_08_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_09_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_10_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_11_64kb.mp3",
+      "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_12_64kb.mp3"
+    ]
+  },
+  {
+    "title": "安徒生童话",
+    "author": "安徒生",
+    "emoji": "👑",
+    "slug": "fairy-tales-by-hans-christian-andersen",
+    "chapters": [
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_01_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_02_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_03_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_04_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_05_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_06_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_07_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_08_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_09_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_10_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_11_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_12_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_13_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_14_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_15_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_16_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_17_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_18_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_19_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_20_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_21_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_22_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_23_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_24_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_25_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_26_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_27_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_28_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_29_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_30_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_31_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_32_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_33_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_34_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_35_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_36_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_37_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_38_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_39_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_40_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_41_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_42_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_43_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_44_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_45_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_46_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_47_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_48_andersen_64kb.mp3",
+      "https://www.archive.org/download/fairy_tales_2311_librivox/fairytales_49_andersen_64kb.mp3"
+    ]
+  },
+  {
+    "title": "格林童话",
+    "author": "格林兄弟",
+    "emoji": "🏰",
+    "slug": "fairy-tales-by-the-brothers-grimm",
+    "chapters": [
+      "https://www.archive.org/download/grimms_english_librivox/grimm_01_goldenbird_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_02_hans_in_luck_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_03_jorindajorindel_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_04_travellingmusicians_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_05_oldsultan_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_06_thestraw_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_07_briarrose_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_08_dogandsparrow_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_09_twelveprincesses_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_10_fishermanandwife_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_11_willowwrenbear_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_12_frogprince_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_13_catmousepartnership_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_14_goosegirl_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_15_chanticleer_and_partlet_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_16_rapunzel_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_17_fundevogel_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_18_valianttailor_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_19_hanselgretel_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_20_mousebirdsausage_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_21_motherholle_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_22_littleredcap_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_23_robberbridegroom_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_24_tom_thumb_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_25_rumpelstiltskin_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_26_clevergretel_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_27_oldmanandgrandson_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_28_littlepeasant_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_29_frederickandcatherine_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_30_sweetheartroland_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_31_snowdrop_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_32_thepink_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_33_cleverelsie_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_34_miserinbush_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_35_ashputtel_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_36_whitesnake_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_37_wolfkids_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_38_queenbee_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_39_theelves_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_40_junipertree_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_41_turnip_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_42_cleverhans_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_43_thethreelanguages_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_44_foxcat_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_45_fourcleverbrothers_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_46_lilyandthelion_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_47_foxhorse_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_48_bluelight_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_49_theraven_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_50_goldengoose_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_51_the_water_of_life_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_52_twelvehuntsmen_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_53_goldenmountain_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_54_drKnowall_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_55_sevenravens_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_56_theweddingofmrsfox_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_57_the_salad_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_58_youthfear_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_59_king_grisly_beard_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_60_ironhans_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_61_catskin_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_62_snowwhiterosered_64kb.mp3",
+      "https://www.archive.org/download/grimms_english_librivox/grimm_63_appendix_64kb.mp3"
+    ]
+  },
+  {
+    "title": "金银岛",
+    "author": "史蒂文森",
+    "emoji": "🏴‍☠️",
+    "slug": "treasure-island-by-robert-louis-stevenson",
+    "chapters": [
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_01-02_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_03-04_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_05-06_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_07-08_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_09-10_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_11-12_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_13_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_14_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_15_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_16_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_17_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_18_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_19_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_20_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_21_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_22_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_23-24_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_25-26_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_27_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_28_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_29_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_30_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_31_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_32_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_33_stevenson_64kb.mp3",
+      "https://www.archive.org/download/treasureisland_librivox/treasure_island_34_stevenson_64kb.mp3"
+    ]
+  },
+  {
+    "title": "海底两万里",
+    "author": "凡尔纳",
+    "emoji": "🐙",
+    "slug": "twenty-thousand-leagues-under-the-sea-by-jules-verne",
+    "chapters": [
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-01_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-02_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-03_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-04_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-05_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-06_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-07_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-08_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-09_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-10_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-11_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-12_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-13_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-14_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-15_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-16_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-17_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-18_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-19_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-20_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-21_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-22_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-23_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_1-24_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-01_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-02_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-03_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-04_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-05_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-06_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-07_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-08_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-09_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-10_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-11_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-12_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-13_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-14_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-15_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-16_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-17_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-18_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-19_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-20_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-21_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-22_verne_64kb.mp3",
+      "https://www.archive.org/download/20000_leagues_under_the_seas_librivox/20000leaguesundertheseas_2-23_verne_64kb.mp3"
+    ]
+  },
+  {
+    "title": "科学怪人",
+    "author": "玛丽·雪莱",
+    "emoji": "⚡",
+    "slug": "frankenstein-by-mary-shelley",
+    "chapters": [
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_00_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_01_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_02_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_03_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_04_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_05_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_06_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_07_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_08_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_09_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_10_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_11_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_12_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_13_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_14_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_15_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_16_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_17_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_18_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_19_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_20_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_21_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_22_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_23_shelley_64kb.mp3",
+      "https://www.archive.org/download/frankenstein_1107_librivox/frankenstein_24_shelley_64kb.mp3"
+    ]
+  },
+  {
+    "title": "鲁滨逊漂流记",
+    "author": "笛福",
+    "emoji": "🏝️",
+    "slug": "robinson-crusoe-by-daniel-defoe",
+    "chapters": [
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_01_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_02_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_03_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_04_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_05_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_06_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_07_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_08_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_09_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_10_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_11_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_12_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_13_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_14_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_15_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_16_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_17_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_18_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_19_defoe_64kb.mp3",
+      "https://www.archive.org/download/robinson_crusoe_librivox/robinson_crusoe_20_defoe_64kb.mp3"
+    ]
+  },
+  {
+    "title": "格列佛游记",
+    "author": "斯威夫特",
+    "emoji": "⛵",
+    "slug": "gullivers-travels-by-jonathan-swift",
+    "chapters": [
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_00_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_01_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_02_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_03_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_04_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_05_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_06_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_07_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_08_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_09_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_10_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_11_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_12_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_13_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_14_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_15_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_16_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_17_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_18_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_19_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_20_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_21_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_22_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_23_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_24_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_25_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_26_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_27_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_28_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_29_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_30_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_31_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_32_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_33_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_34_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_35_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_36_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_37_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_38_swift_64kb.mp3",
+      "https://www.archive.org/download/gulliver_ld_librivox/gulliverstravels_39_swift_64kb.mp3"
+    ]
+  },
+  {
+    "title": "德古拉",
+    "author": "斯托克",
+    "emoji": "🦇",
+    "slug": "dracula-by-bram-stoker",
+    "chapters": [
+      "https://www.archive.org/download/dracula_librivox/dracula_01_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_02_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_03_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_04_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_05_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_06_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_07_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_08_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_09_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_10_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_11_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_12_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_13_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_14_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_15_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_16_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_17_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_18_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_19_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_20_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_21_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_22_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_23_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_24_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_25_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_26_stoker_64kb.mp3",
+      "https://www.archive.org/download/dracula_librivox/dracula_27_stoker_64kb.mp3"
+    ]
+  },
+  {
+    "title": "三个火枪手",
+    "author": "大仲马",
+    "emoji": "⚔️",
+    "slug": "the-three-musketeers-by-alexandre-dumas",
+    "chapters": [
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_00_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_01_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_02_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_03_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_04_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_05_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_06_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_07_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_08_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_09_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_10_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_11_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_12_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_13_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_14_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_15_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_16_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_17_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_18_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_19_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_20_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_21_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_22_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_23_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_24_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_25_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_26_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_27_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_28_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_29_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_30_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_31_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_32_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_33_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_34_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_35_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_36_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_37_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_38_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_39_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_40_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_41_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_42_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_43_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_44_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_45_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_46_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_47_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_48_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_49_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_50_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_51_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_52_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_53_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_54_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_55_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_56_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_57_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_58_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_59_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_60_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_61_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_62_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_63_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_64_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_65_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_66_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_67_dumas_64kb.mp3",
+      "https://www.archive.org/download/three_musketeers_0712_librivox/three_musketeers_68_dumas_64kb.mp3"
+    ]
+  },
+  {
+    "title": "基督山伯爵",
+    "author": "大仲马",
+    "emoji": "💎",
+    "slug": "the-count-of-monte-cristo-by-alexandre-dumas",
+    "chapters": [
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_001_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_002_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_003_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_004_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_005_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_006_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_007_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_008_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_009_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_010_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_011_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_012_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_013_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_014_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_015_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_016_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_017_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_018_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_019_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_020_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_021_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_022_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_023_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_024_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_025_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_025alt_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_026_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_026alt_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_027_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_028_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_029_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_030_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_031_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_031alt_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_032_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_032alt_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_033_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_033alt_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_034a_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_034b_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_035_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_036_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_037_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_038_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_039_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_040_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_041_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_042_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_043_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_043alt_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_044_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_044alt_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_045_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_045alt_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_046_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_047_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_048_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_049_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_050_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_051_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_052_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_053_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_054_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_055_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_056_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_057_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_058_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_059_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_060_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_061_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_062_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_063_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_064_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_065_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_066_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_067_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_068_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_069_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_070_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_071_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_072_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_073a_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_073b_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_074_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_075_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_076_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_077_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_078_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_079_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_080_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_081_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_082_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_083_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_084_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_085_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_086_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_087_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_088_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_089_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_090_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_091_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_092_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_093_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_094_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_094alt_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_095_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_096_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_097_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_098_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_099_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_100_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_101_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_102_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_103_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_104_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_105_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_106_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_107_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_108_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_109_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_110_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_111_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_112_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_113_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_114_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_115_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_116_dumas_64kb.mp3",
+      "https://www.archive.org/download/count_monte_cristo_0711_librivox/count_of_monte_cristo_117_dumas_64kb.mp3"
+    ]
+  },
+  {
+    "title": "八十天环游地球",
+    "author": "凡尔纳",
+    "emoji": "🌍",
+    "slug": "around-the-world-in-eighty-days-by-jules-verne",
+    "chapters": [
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_01_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_02_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_03_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_04_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_05_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_06_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_07_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_08_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_09_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_10_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_11_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_12_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_13_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_14_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_15_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_16_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_17_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_18_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_19_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_20_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_21_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_22_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_23_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_24_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_25_verne_64kb.mp3",
+      "https://www.archive.org/download/around_the_world_in_eighty_days_0908_librivox/80days_26_verne_64kb.mp3"
+    ]
+  },
+  {
+    "title": "柳林风声",
+    "author": "格雷厄姆",
+    "emoji": "🌿",
+    "slug": "the-wind-in-the-willows-by-kenneth-grahame",
+    "chapters": [
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_01_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_02_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_03_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_04_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_05_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_06_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_07_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_08_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_09_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_10_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_11_grahame_64kb.mp3",
+      "https://www.archive.org/download/wind_in_the_willows_solo/wind_willows_12_grahame_64kb.mp3"
+    ]
+  },
+  {
+    "title": "绿山墙的安妮",
+    "author": "蒙哥马利",
+    "emoji": "🌸",
+    "slug": "anne-of-green-gables-by-lucy-maud-montgomery",
+    "chapters": [
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_01_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_02_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_03_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_04_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_05_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_06_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_07_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_08_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_09_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_10_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_11_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_12_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_13_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_14_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_15_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_16_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_17_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_18_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_19_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_20_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_21_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_22_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_23_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_24_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_25_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_26_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_27_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_28_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_29_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_30_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_31_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_32_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_33_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_34_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_35_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_36_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_37_montgomery_64kb.mp3",
+      "https://www.archive.org/download/anne_of_green_gables_librivox/anne_of_green_gables_38_montgomery_64kb.mp3"
+    ]
+  },
+  {
+    "title": "木偶奇遇记",
+    "author": "科洛迪",
+    "emoji": "🤥",
+    "slug": "the-adventures-of-pinocchio-by-carlo-collodi",
+    "chapters": [
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_01_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_02_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_03_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_04_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_05_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_06_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_07_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_08_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_09_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_10_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_11_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_12_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_13_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_14_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_15_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_16_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_17_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_18_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_19_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_20_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_21_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_22_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_23_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_24_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_25_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_26_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_27_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_28_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_29_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_30_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_31_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_32_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_33_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_34_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_35_collodi_64kb.mp3",
+      "https://www.archive.org/download/adventures_pinocchio_1207_librivox/pinocchio_36_collodi_64kb.mp3"
+    ]
+  },
+  {
+    "title": "化身博士",
+    "author": "史蒂文森",
+    "emoji": "🧪",
+    "slug": "the-strange-case-of-dr-jekyll-and-mr-hyde-by-robert-louis-stevenson",
+    "chapters": [
+      "https://www.archive.org/download/jekyll_hyde_1111_librivox/thestrangecaseofdrjekyllandmrhyde_01_stevenson_64kb.mp3",
+      "https://www.archive.org/download/jekyll_hyde_1111_librivox/thestrangecaseofdrjekyllandmrhyde_02_stevenson_64kb.mp3",
+      "https://www.archive.org/download/jekyll_hyde_1111_librivox/thestrangecaseofdrjekyllandmrhyde_03_stevenson_64kb.mp3",
+      "https://www.archive.org/download/jekyll_hyde_1111_librivox/thestrangecaseofdrjekyllandmrhyde_04_stevenson_64kb.mp3",
+      "https://www.archive.org/download/jekyll_hyde_1111_librivox/thestrangecaseofdrjekyllandmrhyde_05_stevenson_64kb.mp3"
+    ]
+  }
+]
+;
+</script>
+<script>
+// books-data.js 里是 window.__BOOKS__ 数组：[{title,author,emoji,slug,chapters:[url...]}]
+var BOOKS = (typeof window.__BOOKS__ !== 'undefined') ? window.__BOOKS__ : [];
+
+// 给每章生成名字
+function chapName(url, idx){
+  // 从文件名提取章节号
+  var m = url.match(/_(\d+)_/);
+  var n = m ? parseInt(m[1],10) : idx+1;
+  return '第 ' + (n) + ' 章';
+}
+
+var audio = new Audio();
+var curBook = null, curChap = -1, isPlaying = false;
+var wakeLock = null, darkMode = false;
+
+// ===== 渲染书库 =====
+function renderLibrary(list){
+  var grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  if(list.length === 0){
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="big">🔍</div>没找到这本书，换个词试试</div>';
+    return;
+  }
+  list.forEach(function(b){
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = '<div class="emoji">'+b.emoji+'</div>'+
+      '<div class="title">'+b.title+'</div>'+
+      '<div class="author">'+b.author+'</div>'+
+      '<div class="chap">'+b.chapters.length+' 章</div>'+
+      '<div class="badge">免费</div>';
+    card.onclick = function(){ openBook(b); };
+    grid.appendChild(card);
+  });
+}
+renderLibrary(BOOKS);
+
+// 搜索
+document.getElementById('search').addEventListener('input', function(e){
+  var q = e.target.value.trim().toLowerCase();
+  if(!q){ renderLibrary(BOOKS); return; }
+  var res = BOOKS.filter(function(b){
+    return b.title.toLowerCase().indexOf(q)>=0 || b.author.toLowerCase().indexOf(q)>=0;
+  });
+  renderLibrary(res);
+});
+
+// ===== 书籍详情 =====
+function openBook(b){
+  curBook = b; curChap = -1;
+  document.getElementById('library').style.display='none';
+  document.getElementById('detail').style.display='block';
+  var hero = document.getElementById('hero');
+  hero.innerHTML = '<div class="emoji">'+b.emoji+'</div>'+
+    '<div class="t">'+b.title+'</div>'+
+    '<div class="a">'+b.author+' · 共 '+b.chapters.length+' 章</div>';
+  var ch = document.getElementById('chapters');
+  ch.innerHTML = '';
+  b.chapters.forEach(function(url, i){
+    var item = document.createElement('div');
+    item.className = 'chap-item';
+    item.dataset.idx = i;
+    item.innerHTML = '<div class="num">'+(i+1)+'</div>'+
+      '<div class="name">'+chapName(url,i)+'</div>'+
+      '<div class="play">▶</div>';
+    item.onclick = function(){ playChapter(i); };
+    ch.appendChild(item);
+  });
+  window.scrollTo(0,0);
+}
+document.getElementById('backBtn').onclick = function(){
+  document.getElementById('detail').style.display='none';
+  document.getElementById('library').style.display='block';
+  pause();
+};
+
+function highlightChap(){
+  var items = document.querySelectorAll('.chap-item');
+  items.forEach(function(el){
+    if(parseInt(el.dataset.idx,10)===curChap) el.classList.add('playing');
+    else el.classList.remove('playing');
+  });
+}
+
+// ===== 播放控制 =====
+function playChapter(idx){
+  if(!curBook) return;
+  curChap = idx;
+  audio.src = curBook.chapters[idx];
+  audio.play().then(function(){
+    showPlayer();
+    highlightChap();
+  }).catch(function(err){
+    alert('播放失败：'+err.message);
+  });
+}
+function showPlayer(){
+  document.getElementById('player').classList.add('show');
+  updatePlayerInfo();
+}
+function updatePlayerInfo(){
+  if(!curBook) return;
+  document.getElementById('pEmoji').textContent = curBook.emoji;
+  document.getElementById('pName').textContent = curBook.title;
+  document.getElementById('pChap').textContent = chapName(curBook.chapters[curChap], curChap);
+}
+function fmt(sec){
+  sec = Math.floor(sec||0);
+  var m = Math.floor(sec/60), s = sec%60;
+  return m+':'+(s<10?'0':'')+s;
+}
+function setPlayIcon(){
+  document.getElementById('playBtn').textContent = isPlaying ? '⏸' : '▶';
+}
+function play(){ audio.play(); isPlaying=true; setPlayIcon(); }
+function pause(){ audio.pause(); isPlaying=false; setPlayIcon(); }
+
+document.getElementById('playBtn').onclick = function(){
+  if(!audio.src) return;
+  if(isPlaying) pause(); else play();
+};
+document.getElementById('prevBtn').onclick = function(){
+  if(curChap>0) playChapter(curChap-1);
+};
+document.getElementById('nextBtn').onclick = function(){
+  if(curChap<curBook.chapters.length-1) playChapter(curChap+1);
+};
+document.getElementById('closePlayer').onclick = function(){
+  pause();
+  document.getElementById('player').classList.remove('show');
+};
+
+audio.addEventListener('timeupdate', function(){
+  if(audio.duration){
+    document.getElementById('bar').style.width = (audio.currentTime/audio.duration*100)+'%';
+    document.getElementById('curTime').textContent = fmt(audio.currentTime);
+  }
+});
+audio.addEventListener('loadedmetadata', function(){
+  document.getElementById('durTime').textContent = fmt(audio.duration);
+});
+audio.addEventListener('ended', function(){
+  if(curChap<curBook.chapters.length-1) playChapter(curChap+1);
+  else { pause(); }
+});
+
+// ===== 息屏锁 + 自动调黑（保持音频播放） =====
+var lockBtn = document.getElementById('lockBtn');
+lockBtn.onclick = function(){
+  darkMode = !darkMode;
+  document.body.classList.toggle('darkmode', darkMode);
+  if(darkMode){
+    lockBtn.classList.add('on');
+    lockBtn.textContent = '🔓 亮屏';
+    requestWakeLock();
+  } else {
+    lockBtn.classList.remove('on');
+    lockBtn.textContent = '🌙 息屏听';
+    releaseWakeLock();
+  }
+};
+async function requestWakeLock(){
+  try{
+    if('wakeLock' in navigator){
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', function(){ wakeLock=null; });
+    }
+  }catch(e){ /* 部分浏览器不支持，忽略 */ }
+}
+function releaseWakeLock(){
+  if(wakeLock){ try{ wakeLock.release(); }catch(e){} wakeLock=null; }
+}
+// 页面重新可见时重新申请锁
+document.addEventListener('visibilitychange', function(){
+  if(darkMode && document.visibilityState==='visible') requestWakeLock();
+});
+</script>
+</body>
+</html>
+
